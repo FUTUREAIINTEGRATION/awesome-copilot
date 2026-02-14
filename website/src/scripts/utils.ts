@@ -461,7 +461,7 @@ export function formatRelativeTime(isoDate: string | null | undefined): string {
   if (diffDays === 1) return "yesterday";
   if (diffDays < 7) return `${diffDays} days ago`;
   if (diffWeeks === 1) return "1 week ago";
-  if (diffWeeks < 4) return `${diffWeeks} weeks ago`;
+  if (diffWeeks < 4 || diffMonths === 0) return `${diffWeeks} weeks ago`;
   if (diffMonths === 1) return "1 month ago";
   if (diffMonths < 12) return `${diffMonths} months ago`;
   if (diffYears === 1) return "1 year ago";
