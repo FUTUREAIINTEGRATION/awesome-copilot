@@ -78,10 +78,11 @@ function parseFrontmatter(filePath) {
 /**
  * Extract agent metadata including MCP server information
  * @param {string} filePath - Path to the agent file
+ * @param {Function} [parser] - Optional parser function (default: parseFrontmatter)
  * @returns {object|null} Agent metadata object with name, description, tools, and mcp-servers
  */
-function extractAgentMetadata(filePath) {
-  const frontmatter = parseFrontmatter(filePath);
+function extractAgentMetadata(filePath, parser = parseFrontmatter) {
+  const frontmatter = parser(filePath);
 
   if (!frontmatter) {
     return null;
@@ -101,6 +102,7 @@ function extractAgentMetadata(filePath) {
 /**
  * Extract MCP server names from an agent file
  * @param {string} filePath - Path to the agent file
+ * @param {Function} [parser] - Optional parser function (default: parseFrontmatter)
  * @returns {string[]} Array of MCP server names
  */
 function extractMcpServers(filePath) {
@@ -116,6 +118,7 @@ function extractMcpServers(filePath) {
 /**
  * Extract full MCP server configs from an agent file
  * @param {string} filePath - Path to the agent file
+ * @param {Function} [parser] - Optional parser function (default: parseFrontmatter)
  * @returns {Array<{name:string,type?:string,command?:string,args?:string[],url?:string,headers?:object}>}
  */
 function extractMcpServerConfigs(filePath) {
