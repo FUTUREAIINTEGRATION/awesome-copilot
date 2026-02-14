@@ -1,100 +1,116 @@
-import { describe, it, mock, afterEach } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
-import { parseFrontmatter } from './yaml-parser.mjs';
+import { extractMcpServers } from './yaml-parser.mjs';
 
-describe('parseFrontmatter', () => {
-  // Mock console.error to keep test output clean and suppress expected errors
-  const consoleErrorMock = mock.method(console, 'error', () => {});
-
-  afterEach(() => {
-    // Restore all mocks created via mock.method
-    mock.reset();
-  });
-
-  it('should parse valid frontmatter', (t) => {
-    const filePath = 'test.md';
-    const content = `---
-name: Test Agent
-description: A test agent description
-customField: some value
+test('extractMcpServers', async (t) => {
+  await t.test('returns mcpServers keys when valid', () => {
+    const mockContent = `---
+mcp-servers:
+  sqlite:
+    type: stdio
+    command: sqlite3
 ---
-Markdown content here`;
+# Content`;
 
-    const readFileSyncMock = mock.method(fs, 'readFileSync', (path) => {
-      if (path === filePath) return content;
-      throw new Error(`ENOENT: no such file or directory, open '${path}'`);
-    });
+    const readFileSync = mock.method(fs, 'readFileSync', () => mockContent);
 
-    const result = parseFrontmatter(filePath);
-
-    assert.strictEqual(readFileSyncMock.mock.callCount(), 1);
-    assert.deepStrictEqual(result, {
-      name: 'Test Agent',
-      description: 'A test agent description',
-      customField: 'some value'
-    });
-
-    readFileSyncMock.mock.restore();
+    try {
+      const servers = extractMcpServers('foo.md');
+      assert.deepStrictEqual(servers, ['sqlite']);
+    } finally {
+      readFileSync.mock.restore();
+    }
   });
 
-  it('should normalize name, title, and description', (t) => {
-    const filePath = 'normalization.md';
-    // Use block scalar for multi-line description to avoid YAML parsing issues
-    // Note: The spaces after Line 2 should be preserved by YAML parser but stripped by our normalization
-    const content = `---
-name: "  Agent Name  "
-title: "  Agent Title  "
-description: |
-  Line 1
-  Line 2
-
+  await t.test('returns multiple mcpServers keys', () => {
+    const mockContent = `---
+mcp-servers:
+  sqlite:
+    type: stdio
+  postgres:
+    type: stdio
 ---
-`;
+# Content`;
 
-    const readFileSyncMock = mock.method(fs, 'readFileSync', () => content);
+    const readFileSync = mock.method(fs, 'readFileSync', () => mockContent);
 
-    const result = parseFrontmatter(filePath);
-
-    // If parseFrontmatter returned null due to parsing error, this will throw
-    assert.ok(result, 'Result should not be null');
-    assert.strictEqual(result.name, 'Agent Name');
-    assert.strictEqual(result.title, 'Agent Title');
-    // Normalization removes trailing whitespace from the string.
-    // "Line 1\nLine 2"
-    assert.strictEqual(result.description, 'Line 1\nLine 2');
-
-    readFileSyncMock.mock.restore();
+    try {
+      const servers = extractMcpServers('foo.md');
+      assert.deepStrictEqual(servers.sort(), ['postgres', 'sqlite']);
+    } finally {
+      readFileSync.mock.restore();
+    }
   });
 
-  it('should return empty object if no frontmatter is present', (t) => {
-     const filePath = 'no-frontmatter.md';
-     const content = 'Just markdown content';
+  await t.test('returns empty array when no mcpServers', () => {
+    const mockContent = `---
+name: test
+---
+# Content`;
 
-     const readFileSyncMock = mock.method(fs, 'readFileSync', () => content);
+    const readFileSync = mock.method(fs, 'readFileSync', () => mockContent);
 
-     const result = parseFrontmatter(filePath);
-
-     // vfile-matter returns empty object if no frontmatter found
-     assert.deepStrictEqual(result, {});
-
-     readFileSyncMock.mock.restore();
+    try {
+      const servers = extractMcpServers('foo.md');
+      assert.deepStrictEqual(servers, []);
+    } finally {
+      readFileSync.mock.restore();
+    }
   });
 
-  it('should return null on file read error', (t) => {
-    const filePath = 'missing.md';
+  await t.test('returns empty array when mcpServers is empty', () => {
+    const mockContent = `---
+mcp-servers: {}
+---
+# Content`;
 
-    const readFileSyncMock = mock.method(fs, 'readFileSync', () => {
+    const readFileSync = mock.method(fs, 'readFileSync', () => mockContent);
+
+    try {
+      const servers = extractMcpServers('foo.md');
+      assert.deepStrictEqual(servers, []);
+    } finally {
+      readFileSync.mock.restore();
+    }
+  });
+
+  await t.test('returns empty array on file read error', () => {
+    const readFileSync = mock.method(fs, 'readFileSync', () => {
       throw new Error('File not found');
     });
 
-    const result = parseFrontmatter(filePath);
+    // Mock console.error to avoid noise
+    const consoleError = mock.method(console, 'error', () => {});
 
-    assert.strictEqual(result, null);
+    try {
+      const servers = extractMcpServers('nonexistent.md');
+      assert.deepStrictEqual(servers, []);
 
-    // We skip asserting console.error call count as it seems inconsistent with node:test environment
-    // assert.strictEqual(consoleErrorMock.mock.callCount(), 1);
+      // Verify error was logged
+      assert.strictEqual(consoleError.mock.callCount(), 1);
+    } finally {
+      readFileSync.mock.restore();
+      consoleError.mock.restore();
+    }
+  });
 
-    readFileSyncMock.mock.restore();
+  await t.test('returns empty array on invalid yaml frontmatter', () => {
+     // vfile-matter might throw or handle invalid yaml depending on implementation
+     // If it throws, safeFileOperation catches it.
+     const mockContent = `---
+invalid: [ unclosed
+---
+`;
+    const readFileSync = mock.method(fs, 'readFileSync', () => mockContent);
+    const consoleError = mock.method(console, 'error', () => {});
+
+    try {
+      const servers = extractMcpServers('invalid.md');
+      assert.deepStrictEqual(servers, []);
+    } finally {
+      readFileSync.mock.restore();
+      consoleError.mock.restore();
+    }
   });
 });
