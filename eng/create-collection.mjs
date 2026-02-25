@@ -139,9 +139,9 @@ async function createCollectionTemplate() {
 
     // Template content
     const template = `id: ${collectionId}
-name: ${collectionName}
-description: ${description}
-tags: [${tags.join(", ")}]
+name: ${JSON.stringify(collectionName)}
+description: ${JSON.stringify(description)}
+tags: ${JSON.stringify(tags)}
 items:
   # Add your collection items here
   # Example:
